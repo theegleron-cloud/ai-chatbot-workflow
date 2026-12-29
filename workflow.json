@@ -1,0 +1,217 @@
+{
+  "name": "AI Chatbot Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6ac71d9c-2e9f-48cf-ab12-c085d444e6e4",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "426b033c-a175-4fd8-b2ad-0ee8a47c6c6e",
+              "name": "message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "d625fc60-2ba0-4c78-9039-04b96bc55f9e",
+              "name": "sessionId",
+              "value": "={{ $json.body.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "19bceb39-3e81-4702-8dd7-afe8c066f954",
+      "name": "User Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const faqs=[{k:['price','cost'],a:'Prices depend on the service. Share what you need and we will quote.'},{k:['hours','open'],a:'We are open Mon-Sat, 9am-6pm.'},{k:['book','appointment'],a:'You can book from the booking form on our website.'}];const m=$input.first().json.message.toLowerCase();const hit=faqs.find(f=>f.k.some(k=>m.includes(k)));return [{json:{...$input.first().json,answer:hit?hit.a:'',needsAI:!hit}}];"
+      },
+      "id": "eb43463d-44d2-495b-a837-0f531810aadf",
+      "name": "FAQ Match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "83f5bdfb-e971-4902-b9d6-cc786e17bd91",
+              "leftValue": "={{ $json.answer }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "31c4c1db-0e76-4569-a382-2f6d8ffe8e99",
+      "name": "FAQ Answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"Answer using only business FAQs. If unsure, offer human handoff.\"},{\"role\":\"user\",\"content\":$json.message}]}",
+        "options": {}
+      },
+      "id": "d9e14c17-c9ec-4014-a60f-2ecf014404b3",
+      "name": "AI Reply (OpenAI-compatible)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{answer:$input.first().json.choices?.[0]?.message?.content||'A team member will reply shortly.'}}];"
+      },
+      "id": "df9cd4a8-c378-45bb-a2b8-dfa257b22a8a",
+      "name": "Extract AI Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"answer\":$json.answer}",
+        "options": {}
+      },
+      "id": "3270f082-b350-4bcd-8771-63ec9266d0cd",
+      "name": "Respond Chat",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Message": {
+      "main": [
+        [
+          {
+            "node": "FAQ Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ Match": {
+      "main": [
+        [
+          {
+            "node": "FAQ Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ Answered?": {
+      "main": [
+        [
+          {
+            "node": "Respond Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Reply (OpenAI-compatible)": {
+      "main": [
+        [
+          {
+            "node": "Extract AI Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract AI Answer": {
+      "main": [
+        [
+          {
+            "node": "Respond Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {}
+}
