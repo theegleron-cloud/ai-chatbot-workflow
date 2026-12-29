@@ -180,6 +180,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "AI Reply (OpenAI-compatible)",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
